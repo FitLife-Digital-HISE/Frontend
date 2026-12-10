@@ -1,0 +1,99 @@
+@using Frontend.Models
+@using System.Net.Http.Json
+@inject HttpClient Http
+
+<div class="card shadow-sm p-4 mb-4">
+    <h4 class="mb-3">Create Class</h4>
+
+    <div class="mb-3">
+        <label class="form-label">ID</label>
+        <input class="form-control" type="number" @bind="newClass.Id" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Title</label>
+        <input class="form-control" @bind="newClass.Title" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Description</label>
+        <textarea class="form-control" @bind="newClass.Description"></textarea>
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Capacity</label>
+        <input class="form-control" type="number" @bind="newClass.Capacity" />
+    </div>
+
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label class="form-label">Start</label>
+            <input class="form-control" type="datetime-local" @bind="newClass.Start" />
+        </div>
+
+        <div class="col-md-6 mb-3">
+            <label class="form-label">End</label>
+            <input class="form-control" type="datetime-local" @bind="newClass.End" />
+        </div>
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Category</label>
+        <input class="form-control" @bind="newClass.Category" />
+    </div>
+
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label class="form-label">Location</label>
+            <input class="form-control" @bind="newClass.Location" />
+        </div>
+
+        <div class="col-md-6 mb-3">
+            <label class="form-label">Studio</label>
+            <input class="form-control" @bind="newClass.Studio" />
+        </div>
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Coach ID</label>
+        <input class="form-control" type="number" @bind="newClass.CoachId" />
+    </div>
+
+    <button class="btn btn-success" @onclick="CreateClassAsync">
+        Create Class
+    </button>
+
+    @if (!string.IsNullOrEmpty(message))
+    {
+        <p>@message</p>
+    }
+</div>
+
+@code {
+    private ClassModel newClass = new();
+    
+    private string message = "";
+
+    private async Task CreateClassAsync()
+    {
+        newClass.Participants = 0;
+
+        var response = await Http.PostAsJsonAsync(
+            "/class/Class", newClass);
+
+        if (response.IsSuccessStatusCode)
+        {
+            message = "Class created successfully!";
+            newClass = new ClassModel();
+
+            await OnClassCreated.InvokeAsync();
+        }
+        else
+        {
+            message = "Failed to create class.";
+        }
+    }
+    
+    [Parameter]
+    public EventCallback OnClassCreated { get; set; }
+}

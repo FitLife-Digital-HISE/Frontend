@@ -6,15 +6,6 @@ h1:focus {
     outline: none;
 }
 
-a, .btn-link {
-    color: #0071c1;
-}
-
-.btn-primary {
-    color: #fff;
-    background-color: #1b6ec2;
-    border-color: #1861ac;
-}
 
 .btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
   box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
@@ -112,4 +103,50 @@ code {
 
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
     text-align: start;
+}
+
+/* FitLife Digital theme */
+
+.btn-primary,
+.btn-success {
+    background-color: #00D2AB;
+    border-color: #00D2AB;
+    color: #000000;
+}
+
+.btn-primary:hover,
+.btn-success:hover {
+    background-color: #008F78;
+    border-color: #008F78;
+    color: #000000;
+}
+
+.btn-outline-primary {
+    color: #007563;
+    border-color: #008F78;
+}
+
+.btn-outline-primary:hover {
+    background-color: #008F78;
+    border-color: #008F78;
+    color: #000000;
+}
+
+a, .btn-link {
+    color: #007563;
+}
+
+.btn:focus,
+.btn:active:focus,
+.form-control:focus {
+    box-shadow: 0 0 0 0.1rem white,
+    0 0 0 0.25rem #00D2AB;
+}
+
+.form-control:focus {
+    border-color: #00D2AB;
+}
+
+body {
+    background-color: #F1F2F4;
 }
