@@ -1,0 +1,147 @@
+@page "/personaltraining"
+
+@using Frontend.Models
+@using System.Net.Http.Json
+@using System.Net.Http.Headers
+@using Microsoft.JSInterop
+@using System.Text.Json
+@using System.Text.Json.Serialization
+
+@inject HttpClient Http
+@inject IJSRuntime JS
+
+<h1>Personal Training</h1>
+
+@if (errorMessage != null)
+{
+    <p class="text-danger">@errorMessage</p>
+}
+else if (personalTrainings == null)
+{
+    <p>Loading...</p>
+}
+else if (personalTrainings.Count == 0)
+{
+    <p>No personal training programmes found.</p>
+}
+else
+{
+    @foreach (var pt in personalTrainings)
+    {
+        <div class="card mb-3">
+            <div class="card-body">
+
+                <details>
+                    <summary>
+                        <strong>Personal Training #@pt.Id</strong>
+                    </summary>
+
+                    <p>Status: @pt.Status</p>
+                    <p>Member ID: @pt.MemberId</p>
+                    <p>Coach ID: @pt.CoachId</p>
+                    <p>Days per week: @pt.DaysPerWeek</p>
+                    <p>Location: @pt.Location</p>
+                    <p>Start: @pt.Start</p>
+                    <p>End: @pt.End</p>
+
+                    <h5>Training Sessions</h5>
+
+                    @foreach (var session in trainingSessions
+                        .Where(s => s.PersonalTrainingId == pt.Id))
+                    {
+                        <div class="card mb-2">
+                            <div class="card-body">
+
+                                <details>
+                                    <summary>
+                                        <strong>@session.Title</strong>
+                                    </summary>
+
+                                    <p>@session.Description</p>
+                                    <p>Start: @session.Start</p>
+                                    <p>End: @session.End</p>
+
+                                    <h6>Training Data</h6>
+
+                                    @foreach (var data in trainingData
+                                        .Where(d => d.TrainingSessionId == session.Id))
+                                    {
+                                        <div class="border rounded p-3 mb-2">
+                                            <p>Exercise: @data.ExerciseType</p>
+                                            <p>Average pulse: @data.AveragePulse</p>
+                                            <p>Weight: @data.Weight</p>
+                                            <p>Distance: @data.Distance</p>
+                                            <p>Time: @data.TimeOfDay</p>
+                                        </div>
+                                    }
+
+                                </details>
+
+                            </div>
+                        </div>
+                    }
+
+                </details>
+
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private List<PersonalTraining>? personalTrainings;
+    private List<TrainingSession> trainingSessions = new();
+    private List<TrainingData> trainingData = new();
+
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var token = await JS.InvokeAsync<string?>(
+                "localStorage.getItem", "token");
+
+            if (string.IsNullOrEmpty(token))
+            {
+                errorMessage = "Please log in first.";
+                return;
+            }
+
+            personalTrainings = await GetData<PersonalTraining>(
+                "training/api/PersonalTraining");
+
+            trainingSessions = await GetData<TrainingSession>(
+                "training/api/TrainingSession");
+
+            trainingData = await GetData<TrainingData>(
+                "training/api/TrainingData");
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+    }
+
+    private async Task<List<T>> GetData<T>(string endpoint)
+    {
+        var token = await JS.InvokeAsync<string?>(
+            "localStorage.getItem", "token");
+
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get, endpoint);
+
+        request.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", token);
+
+        using var response = await Http.SendAsync(request);
+
+        response.EnsureSuccessStatusCode();
+
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        options.Converters.Add(new JsonStringEnumConverter());
+
+        return await response.Content.ReadFromJsonAsync<List<T>>(options)
+               ?? new List<T>();
+    }
+}
