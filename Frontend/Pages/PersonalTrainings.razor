@@ -12,6 +12,36 @@
 
 <h1>Personal Training</h1>
 
+<h4>Create Personal Training</h4>
+
+<div class="card mb-4">
+    <div class="card-body">
+
+        
+        <label>Days per week</label>
+        <input type="number" class="form-control mb-2"
+               @bind="newPersonalTraining.DaysPerWeek" />
+
+        <label>Location</label>
+        <input class="form-control mb-2"
+               @bind="newPersonalTraining.Location" />
+
+        <label>Start date</label>
+        <input type="date" class="form-control mb-2"
+               @bind="newPersonalTraining.Start" />
+
+        <label>End date</label>
+        <input type="date" class="form-control mb-3"
+               @bind="newPersonalTraining.End" />
+
+        <button class="btn btn-primary"
+                @onclick="CreatePersonalTraining">
+            Create Personal Training
+        </button>
+
+    </div>
+</div>
+
 @if (errorMessage != null)
 {
     <p class="text-danger">@errorMessage</p>
@@ -95,6 +125,11 @@ else
 
     private string? errorMessage;
 
+    private PersonalTraining newPersonalTraining = new()
+    {
+        Start = DateOnly.FromDateTime(DateTime.Today),
+        End = DateOnly.FromDateTime(DateTime.Today.AddMonths(3))
+    };
     protected override async Task OnInitializedAsync()
     {
         try
@@ -116,11 +151,13 @@ else
 
             trainingData = await GetData<TrainingData>(
                 "training/api/TrainingData");
+            
         }
         catch (Exception ex)
         {
             errorMessage = ex.Message;
         }
+        
     }
 
     private async Task<List<T>> GetData<T>(string endpoint)
@@ -143,5 +180,57 @@ else
 
         return await response.Content.ReadFromJsonAsync<List<T>>(options)
                ?? new List<T>();
+    }
+    private async Task CreatePersonalTraining()
+    {
+        try
+        {
+            errorMessage = null;
+
+            var token = await JS.InvokeAsync<string?>(
+                "localStorage.getItem", "token");
+
+            if (string.IsNullOrEmpty(token))
+            {
+                errorMessage = "Please log in first.";
+                return;
+            }
+
+            var options = new JsonSerializerOptions(
+                JsonSerializerDefaults.Web);
+
+            options.Converters.Add(new JsonStringEnumConverter());
+
+            using var request = new HttpRequestMessage(
+                HttpMethod.Post,
+                "training/api/PersonalTraining");
+
+            request.Headers.Authorization =
+                new AuthenticationHeaderValue("Bearer", token);
+
+            request.Content = JsonContent.Create(
+                newPersonalTraining, options: options);
+
+            using var response = await Http.SendAsync(request);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                errorMessage = await response.Content.ReadAsStringAsync();
+
+                if (string.IsNullOrWhiteSpace(errorMessage))
+                {
+                    errorMessage = $"Request failed: {response.StatusCode}";
+                }
+
+                return;
+            }
+
+            personalTrainings = await GetData<PersonalTraining>(
+                "training/api/PersonalTraining");
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
     }
 }
