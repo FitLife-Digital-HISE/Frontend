@@ -1,0 +1,105 @@
+@using Frontend.Models
+@using System.Net.Http.Json
+@inject HttpClient Http
+
+<div class="card shadow-sm p-4 mb-4">
+    <h4 class="mb-3">Edit Class</h4>
+
+    <div class="mb-3">
+        <label class="form-label">Title</label>
+        <input class="form-control" @bind="editedClass.Title" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Description</label>
+        <textarea class="form-control" @bind="editedClass.Description"></textarea>
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Capacity</label>
+        <input class="form-control" type="number" @bind="editedClass.Capacity" />
+    </div>
+
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label class="form-label">Start</label>
+            <input class="form-control" type="datetime-local" @bind="editedClass.Start" />
+        </div>
+
+        <div class="col-md-6 mb-3">
+            <label class="form-label">End</label>
+            <input class="form-control" type="datetime-local" @bind="editedClass.End" />
+        </div>
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Category</label>
+        <input class="form-control" @bind="editedClass.Category" />
+    </div>
+
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label class="form-label">Location</label>
+            <input class="form-control" @bind="editedClass.Location" />
+        </div>
+
+        <div class="col-md-6 mb-3">
+            <label class="form-label">Studio</label>
+            <input class="form-control" @bind="editedClass.Studio" />
+        </div>
+    </div>
+
+    <button class="btn btn-primary" @onclick="UpdateClassAsync">
+        Save Changes
+    </button>
+
+    @if (!string.IsNullOrEmpty(message))
+    {
+        <p>@message</p>
+    }
+</div>
+
+@code {
+    [Parameter] public ClassModel ClassItem { get; set; } = new();
+    
+    private ClassModel editedClass = new();
+
+    protected override void OnParametersSet()
+    {
+        editedClass = new ClassModel
+        {
+            Id = ClassItem.Id,
+            Title = ClassItem.Title,
+            Description = ClassItem.Description,
+            Capacity = ClassItem.Capacity,
+            Participants = ClassItem.Participants,
+            Start = ClassItem.Start,
+            End = ClassItem.End,
+            Category = ClassItem.Category,
+            Location = ClassItem.Location,
+            Studio = ClassItem.Studio,
+            CoachId = ClassItem.CoachId
+        };
+    }
+    
+    private string message = "";
+
+    [Parameter]
+    public EventCallback OnClassUpdated { get; set; }
+
+    private async Task UpdateClassAsync()
+    {
+        var response = await Http.PutAsJsonAsync(
+            $"/class/Class/{editedClass.Id}", editedClass);
+
+        if (response.IsSuccessStatusCode)
+        {
+            message = "Class updated successfully!";
+            await OnClassUpdated.InvokeAsync();
+        }
+        else
+        {
+            message = "Failed to update class.";
+        }
+    }
+}
