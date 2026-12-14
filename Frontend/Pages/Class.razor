@@ -33,7 +33,7 @@
 
 @if (showCreateForm)
 {
-    <CreateClass OnClassCreated="LoadClassesAsync"/>
+    <CreateClass OnClassCreated="HandleClassCreatedAsync"/>
 }
 
 @if (classes == null)
@@ -187,6 +187,13 @@ else
     private async Task HandleClassUpdatedAsync()
     {
         selectedClass = null;
+        await LoadClassesAsync();
+    }
+    
+    // Closes the create form and refreshes the class list.
+    private async Task HandleClassCreatedAsync()
+    {
+        showCreateForm = false;
         await LoadClassesAsync();
     }
     
