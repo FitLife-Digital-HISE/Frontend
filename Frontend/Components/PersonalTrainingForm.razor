@@ -1,0 +1,250 @@
+@using Frontend.Models
+@using Frontend.Services
+
+@inject TrainingApi Api
+
+<div class="card mb-4">
+    <div class="card-body">
+
+        <h4>@(IsEditing
+            ? "Respond to Personal Training"
+            : "Request Personal Training")</h4>
+
+        @if (errorMessage != null)
+        {
+            <p class="text-danger">@errorMessage</p>
+        }
+
+        @if (isReady)
+        {
+            @if (!IsEditing)
+            {
+                <label>Coach</label>
+                <select class="form-select mb-2"
+                        @bind="form.CoachId">
+
+                    <option value="0">Select coach</option>
+
+                    @foreach (var coach in coaches)
+                    {
+                        <option value="@coach.Id">
+                            @coach.Name
+                        </option>
+                    }
+                </select>
+            }
+            else
+            {
+                <p>Member: @memberName</p>
+            }
+
+            <label>Days per week</label>
+            <input type="number" min="1" max="7"
+                   class="form-control mb-2"
+                   disabled="@IsEditing"
+                   @bind="form.DaysPerWeek" />
+
+            <label>Location</label>
+            <input class="form-control mb-2"
+                   disabled="@IsEditing"
+                   @bind="form.Location" />
+
+            <label>Start date</label>
+            <input type="date"
+                   class="form-control mb-2"
+                   disabled="@IsEditing"
+                   @bind="form.Start" />
+
+            <label>End date</label>
+            <input type="date"
+                   class="form-control mb-3"
+                   disabled="@IsEditing"
+                   @bind="form.End" />
+
+            @if (IsEditing)
+            {
+                <label>Status</label>
+
+                <select class="form-select mb-3"
+                        @bind="form.Status">
+
+                    @if (form.Status == PersonalTraining.PtStatus.Pending)
+                    {
+                        <option value="@PersonalTraining.PtStatus.Pending">
+                            Select status
+                        </option>
+                    }
+
+                    <option value="@PersonalTraining.PtStatus.Accepted">
+                        Accepted
+                    </option>
+
+                    <option value="@PersonalTraining.PtStatus.Rejected">
+                        Rejected
+                    </option>
+
+                </select>
+            }
+
+            <button class="btn btn-success"
+                    disabled="@isSaving"
+                    @onclick="SaveAsync">
+                @(IsEditing ? "Save status" : "Send request")
+            </button>
+        }
+
+        <button class="btn btn-secondary"
+                @onclick="OnCancel">
+            Cancel
+        </button>
+
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public PersonalTraining? Item { get; set; }
+
+    [Parameter]
+    public EventCallback OnSaved { get; set; }
+
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+
+    private PersonalTraining form = new();
+
+    private List<User> coaches = new();
+
+    private User? currentUser;
+    private string? errorMessage;
+    private string memberName = "";
+
+    private bool isReady;
+    private bool isSaving;
+    private bool IsEditing => Item != null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var users = await Api.GetAllAsync<User>(
+                "user/api/User");
+
+            coaches = users
+                .Where(u => u.Role == User.Roles.Coach)
+                .ToList();
+
+            var userId = await Api.GetCurrentUserIdAsync();
+
+            currentUser = users.FirstOrDefault(u => u.Id == userId);
+
+            if (currentUser == null)
+            {
+                errorMessage = "Current user was not found.";
+                return;
+            }
+
+            if (Item != null)
+            {
+                if (currentUser.Role != User.Roles.Coach ||
+                    Item.CoachId != currentUser.Id)
+                {
+                    errorMessage = "You cannot edit this personal training.";
+                    return;
+                }
+
+                memberName = users
+                    .FirstOrDefault(u => u.Id == Item.MemberId)?.Name
+                    ?? $"User #{Item.MemberId}";
+
+                form = new PersonalTraining
+                {
+                    Id = Item.Id,
+                    MemberId = Item.MemberId,
+                    CoachId = Item.CoachId,
+                    Status = Item.Status,
+                    DaysPerWeek = Item.DaysPerWeek,
+                    Location = Item.Location,
+                    Start = Item.Start,
+                    End = Item.End
+                };
+            }
+            else
+            {
+                if (currentUser.Role != User.Roles.Member)
+                {
+                    errorMessage = "Only members can request personal training.";
+                    return;
+                }
+
+                form = new PersonalTraining
+                {
+                    MemberId = currentUser.Id,
+                    Status = PersonalTraining.PtStatus.Pending,
+                    DaysPerWeek = 3,
+                    Start = DateOnly.FromDateTime(DateTime.Today),
+                    End = DateOnly.FromDateTime(
+                        DateTime.Today.AddMonths(3))
+                };
+            }
+
+            isReady = true;
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        errorMessage = null;
+
+        if (!isReady || isSaving)
+        {
+            return;
+        }
+
+        if (IsEditing)
+        {
+            if (form.Status != PersonalTraining.PtStatus.Accepted &&
+                form.Status != PersonalTraining.PtStatus.Rejected)
+            {
+                errorMessage = "Please accept or reject the request.";
+                return;
+            }
+        }
+        else
+        {
+            if (form.MemberId <= 0 || form.CoachId <= 0 ||
+                form.DaysPerWeek < 1 || form.DaysPerWeek > 7 ||
+                string.IsNullOrWhiteSpace(form.Location) ||
+                form.End < form.Start)
+            {
+                errorMessage = "Please enter valid information.";
+                return;
+            }
+        }
+
+        isSaving = true;
+
+        try
+        {
+            var endpoint = IsEditing
+                ? $"training/api/PersonalTraining/{form.Id}"
+                : "training/api/PersonalTraining";
+
+            await Api.SaveAsync(endpoint, form, IsEditing);
+
+            await OnSaved.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+}

@@ -1,0 +1,125 @@
+@using Frontend.Models
+@using Frontend.Services
+
+@inject TrainingApi Api
+
+<div class="card mb-3">
+    <div class="card-body">
+
+        <h5>@(IsEditing ? "Edit Training Session" : "Create Training Session")</h5>
+
+        @if (errorMessage != null)
+        {
+            <p class="text-danger">@errorMessage</p>
+        }
+
+        <label>Title</label>
+        <input class="form-control mb-2"
+               @bind="form.Title" />
+
+        <label>Description</label>
+        <textarea class="form-control mb-2"
+                  @bind="form.Description">
+        </textarea>
+
+        <label>Start</label>
+        <input type="datetime-local"
+               class="form-control mb-2"
+               @bind="form.Start" />
+
+        <label>End</label>
+        <input type="datetime-local"
+               class="form-control mb-3"
+               @bind="form.End" />
+
+        <button class="btn btn-success"
+                disabled="@isSaving"
+                @onclick="SaveAsync">
+            Save
+        </button>
+
+        <button class="btn btn-secondary"
+                @onclick="OnCancel">
+            Cancel
+        </button>
+
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public int PersonalTrainingId { get; set; }
+
+    [Parameter]
+    public TrainingSession? Item { get; set; }
+
+    [Parameter]
+    public EventCallback OnSaved { get; set; }
+
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+
+    private TrainingSession form = new();
+    private string? errorMessage;
+    private bool isSaving;
+
+    private bool IsEditing => Item != null;
+
+    protected override void OnInitialized()
+    {
+        if (Item != null)
+        {
+            form = new TrainingSession
+            {
+                Id = Item.Id,
+                PersonalTrainingId = Item.PersonalTrainingId,
+                Title = Item.Title,
+                Description = Item.Description,
+                Start = Item.Start,
+                End = Item.End
+            };
+        }
+        else
+        {
+            form = new TrainingSession
+            {
+                PersonalTrainingId = PersonalTrainingId,
+                Start = DateTime.Now,
+                End = DateTime.Now.AddHours(1)
+            };
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        errorMessage = null;
+
+        if (string.IsNullOrWhiteSpace(form.Title) ||
+            form.End <= form.Start)
+        {
+            errorMessage = "Please enter valid information.";
+            return;
+        }
+
+        isSaving = true;
+
+        try
+        {
+            var endpoint = IsEditing
+                ? $"training/api/TrainingSession/{form.Id}"
+                : "training/api/TrainingSession";
+
+            await Api.SaveAsync(endpoint, form, IsEditing);
+
+            await OnSaved.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+}

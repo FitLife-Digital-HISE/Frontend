@@ -1,0 +1,132 @@
+@using Frontend.Models
+@using Frontend.Services
+
+@inject TrainingApi Api
+
+<div class="card mb-3">
+    <div class="card-body">
+
+        <h5>@(IsEditing ? "Edit Training Data" : "Add Training Data")</h5>
+
+        @if (errorMessage != null)
+        {
+            <p class="text-danger">@errorMessage</p>
+        }
+
+        <label>Exercise type</label>
+        <input class="form-control mb-2"
+               @bind="form.ExerciseType" />
+
+        <label>Average pulse (bpm)</label>
+        <input type="number" min="0" step="any"
+               class="form-control mb-2"
+               @bind="form.AveragePulse" />
+
+        <label>Weight (kg)</label>
+        <input type="number" min="0" step="any"
+               class="form-control mb-2"
+               @bind="form.Weight" />
+
+        <label>Distance (km)</label>
+        <input type="number" min="0" step="any"
+               class="form-control mb-2"
+               @bind="form.Distance" />
+
+        <label>Time</label>
+        <input type="datetime-local"
+               class="form-control mb-3"
+               @bind="form.TimeOfDay" />
+
+        <button class="btn btn-success"
+                disabled="@isSaving"
+                @onclick="SaveAsync">
+            Save
+        </button>
+
+        <button class="btn btn-secondary"
+                @onclick="OnCancel">
+            Cancel
+        </button>
+
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public int TrainingSessionId { get; set; }
+
+    [Parameter]
+    public TrainingData? Item { get; set; }
+
+    [Parameter]
+    public EventCallback OnSaved { get; set; }
+
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+
+    private TrainingData form = new();
+    private string? errorMessage;
+    private bool isSaving;
+
+    private bool IsEditing => Item != null;
+
+    protected override void OnInitialized()
+    {
+        if (Item != null)
+        {
+            form = new TrainingData
+            {
+                Id = Item.Id,
+                TrainingSessionId = Item.TrainingSessionId,
+                ExerciseType = Item.ExerciseType,
+                AveragePulse = Item.AveragePulse,
+                Weight = Item.Weight,
+                Distance = Item.Distance,
+                TimeOfDay = Item.TimeOfDay
+            };
+        }
+        else
+        {
+            form = new TrainingData
+            {
+                TrainingSessionId = TrainingSessionId,
+                TimeOfDay = DateTime.Now
+            };
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        errorMessage = null;
+
+        if (string.IsNullOrWhiteSpace(form.ExerciseType) ||
+            form.AveragePulse < 0 ||
+            form.Weight < 0 ||
+            form.Distance < 0)
+        {
+            errorMessage = "Please enter valid training data.";
+            return;
+        }
+
+        isSaving = true;
+
+        try
+        {
+            var endpoint = IsEditing
+                ? $"training/api/TrainingData/{form.Id}"
+                : "training/api/TrainingData";
+
+            await Api.SaveAsync(endpoint, form, IsEditing);
+
+            await OnSaved.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+}
