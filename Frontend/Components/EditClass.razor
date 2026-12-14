@@ -90,7 +90,7 @@
     private async Task UpdateClassAsync()
     {
         var response = await Http.PutAsJsonAsync(
-            $"/class/Class/{editedClass.Id}", editedClass);
+            $"/class/api/Class/{editedClass.Id}", editedClass);
 
         if (response.IsSuccessStatusCode)
         {

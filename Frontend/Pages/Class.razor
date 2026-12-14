@@ -2,7 +2,12 @@
 @using System.Net.Http.Json
 @using Frontend.Models
 @using Frontend.Components
+@using Microsoft.JSInterop
+@using System.Text.Json
+@using System.Net.Http.Headers
 @inject HttpClient Http
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
 
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
@@ -10,21 +15,25 @@
         <p class="text-muted">Manage your fitness classes</p>
     </div>
 
-    <button class="btn btn-success" @onclick="ToggleCreateForm">
-        + Create Class
-    </button>
+    @if (role == "Coach")
+    {
+        <button class="btn btn-success" @onclick="ToggleCreateForm">
+            + Create Class
+        </button>
+    }
+
 </div>
 
 @if (selectedClass != null)
 {
     <EditClass ClassItem="selectedClass"
-               OnClassUpdated="LoadClassesAsync" />
+               OnClassUpdated="HandleClassUpdatedAsync"/>
 }
 
 
 @if (showCreateForm)
 {
-    <CreateClass OnClassCreated="LoadClassesAsync" />
+    <CreateClass OnClassCreated="LoadClassesAsync"/>
 }
 
 @if (classes == null)
@@ -49,19 +58,50 @@ else
                             @classItem.Description
                         </p>
 
-                        <p>Capacity: @classItem.Capacity</p>
+                        <p>Participants: @classItem.Participants / @classItem.Capacity</p>
 
-                        <hr />
+                        <p>Available spots: @(classItem.Capacity - classItem.Participants)</p>
 
-                        <button class="btn btn-outline-primary"
-                                @onclick="() => SelectClass(classItem)">
-                            Edit
-                        </button>
+                        <hr/>
 
-                        <button class="btn btn-outline-danger"
-                                @onclick="() => DeleteClassAsync(classItem.Id)">
-                            Delete
-                        </button>
+                        @if (role == "Coach" && classItem.CoachId == userId)
+                        {
+                            <button class="btn btn-outline-primary"
+                                    @onclick="() => SelectClass(classItem)">
+                                Edit
+                            </button>
+
+                            <button class="btn btn-outline-danger"
+                                    @onclick="() => DeleteClassAsync(classItem.Id)">
+                                Delete
+                            </button>
+                        }
+                        
+                        @if (role == "Member")
+                        {
+                            var activeBooking = GetActiveBooking(classItem.Id);
+
+                            if (activeBooking != null)
+                            {
+                                <button class="btn btn-outline-danger"
+                                        @onclick="() => CancelBookingAsync(activeBooking)">
+                                    Cancel Booking
+                                </button>
+                            }
+                            else if (classItem.Participants >= classItem.Capacity)
+                            {
+                                <button class="btn btn-secondary" disabled>
+                                    Fully Booked
+                                </button>
+                            }
+                            else
+                            {
+                                <button class="btn btn-success"
+                                        @onclick="() => BookClassAsync(classItem.Id)">
+                                    Book Class
+                                </button>
+                            }
+                        }
                     </div>
                 </div>
             </div>
@@ -71,8 +111,13 @@ else
 
 @code {
     private List<ClassModel>? classes;
-    
+    private List<ClassBookingModel> bookings = new();
+
     private ClassModel? selectedClass;
+
+    private string? token;
+    private string? role;
+    private int userId;
 
     private void SelectClass(ClassModel classItem)
     {
@@ -81,25 +126,130 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        token = await JS.InvokeAsync<string?>(
+            "localStorage.getItem", "token");
+
+        if (string.IsNullOrEmpty(token))
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        Http.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", token);
+
+        ReadToken();
+
         await LoadClassesAsync();
+        
+        if (role == "Member")
+        {
+            await LoadBookingsAsync();
+        }
+    }
+    
+
+    // Extracts the user role and ID from the JWT payload.
+    private void ReadToken()
+    {
+        var payload = token!.Split('.')[1];
+
+        payload = payload.Replace('-', '+').Replace('_', '/');
+        payload = payload.PadRight(
+            (payload.Length + 3) / 4 * 4, '=');
+
+        var bytes = Convert.FromBase64String(payload);
+
+        using var document = JsonDocument.Parse(bytes);
+
+        role = document.RootElement.GetProperty(
+            "http://schemas.microsoft.com/ws/2008/06/identity/claims/role"
+        ).GetString();
+
+        userId = int.Parse(
+            document.RootElement.GetProperty("UserId").GetString()!);
     }
 
     private async Task LoadClassesAsync()
     {
         classes = await Http.GetFromJsonAsync<List<ClassModel>>(
-            "/class/Class");
+            "/class/api/Class");
     }
     
+    // Retrieves bookings belonging to the authenticated member.
+    private async Task LoadBookingsAsync()
+    {
+        bookings = await Http.GetFromJsonAsync<List<ClassBookingModel>>(
+            "/class/api/ClassBooking") ?? new();
+    }
+    
+    // Closes the edit form and refreshes the class list.
+    private async Task HandleClassUpdatedAsync()
+    {
+        selectedClass = null;
+        await LoadClassesAsync();
+    }
+    
+    // Finds the member's active booking for a specific class.
+    private ClassBookingModel? GetActiveBooking(int classId)
+    {
+        return bookings.FirstOrDefault(b =>
+            b.ClassId == classId &&
+            b.Status == "Booked");
+    }
+    
+    // Creates a booking for the authenticated member.
+    private async Task BookClassAsync(int classId)
+    {
+        var booking = new ClassBookingModel
+        {
+            ClassId = classId,
+            MemberId = userId,
+            Status = "Booked"
+        };
+
+        var response = await Http.PostAsJsonAsync(
+            "/class/api/ClassBooking", booking);
+
+        if (response.IsSuccessStatusCode)
+        {
+            await LoadBookingsAsync();
+            await LoadClassesAsync();
+        }
+    }
+    
+    // Cancels an existing booking.
+    private async Task CancelBookingAsync(ClassBookingModel booking)
+    {
+        var cancelledBooking = new ClassBookingModel
+        {
+            Id = booking.Id,
+            ClassId = booking.ClassId,
+            MemberId = booking.MemberId,
+            Status = "Cancelled"
+        };
+
+        var response = await Http.PutAsJsonAsync(
+            $"/class/api/ClassBooking/{booking.Id}",
+            cancelledBooking);
+
+        if (response.IsSuccessStatusCode)
+        {
+            await LoadBookingsAsync();
+            await LoadClassesAsync();
+        }
+    }
+
     private bool showCreateForm = false;
 
     private void ToggleCreateForm()
     {
         showCreateForm = !showCreateForm;
     }
-    
+
     private async Task DeleteClassAsync(int id)
     {
-        var response = await Http.DeleteAsync($"/class/Class/{id}");
+        var response = await Http.DeleteAsync($"/class/api/Class/{id}");
 
         if (response.IsSuccessStatusCode)
         {
@@ -107,4 +257,5 @@ else
             await LoadClassesAsync();
         }
     }
+
 }

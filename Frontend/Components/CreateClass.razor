@@ -6,11 +6,6 @@
     <h4 class="mb-3">Create Class</h4>
 
     <div class="mb-3">
-        <label class="form-label">ID</label>
-        <input class="form-control" type="number" @bind="newClass.Id" />
-    </div>
-
-    <div class="mb-3">
         <label class="form-label">Title</label>
         <input class="form-control" @bind="newClass.Title" />
     </div>
@@ -54,11 +49,6 @@
         </div>
     </div>
 
-    <div class="mb-3">
-        <label class="form-label">Coach ID</label>
-        <input class="form-control" type="number" @bind="newClass.CoachId" />
-    </div>
-
     <button class="btn btn-success" @onclick="CreateClassAsync">
         Create Class
     </button>
@@ -79,7 +69,7 @@
         newClass.Participants = 0;
 
         var response = await Http.PostAsJsonAsync(
-            "/class/Class", newClass);
+            "/class/api/Class", newClass);
 
         if (response.IsSuccessStatusCode)
         {
