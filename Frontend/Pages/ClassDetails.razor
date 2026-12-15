@@ -1,0 +1,286 @@
+@page "/classes/{ClassId:int}"
+@using System.Net.Http.Json
+@using System.Net.Http.Headers
+@using System.Text.Json
+@using Microsoft.JSInterop
+@using Frontend.Models
+@inject HttpClient Http
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+
+<a href="/classes" class="text-decoration-none">
+    ← Back to classes
+</a>
+
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="alert alert-danger mt-3">
+        @errorMessage
+    </div>
+}
+else if (classItem == null)
+{
+    <p>Loading class details...</p>
+}
+else
+{
+    <div class="mt-4 mb-4">
+        <h2>@classItem.Title</h2>
+
+        <p class="text-muted">
+            @classItem.Start.ToString("dddd, dd MMMM yyyy")
+            · @classItem.Start.ToString("HH:mm")
+            - @classItem.End.ToString("HH:mm")
+        </p>
+
+        <p>@classItem.Description</p>
+
+        <span class="badge bg-success">
+            @classItem.Category
+        </span>
+    </div>
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <p class="text-muted">Participants</p>
+
+                    <h3>
+                        @classItem.Participants / @classItem.Capacity
+                    </h3>
+
+                    <div class="progress">
+                        <div class="progress-bar bg-success"
+                             style="@($"width: {ParticipantPercentage}%")">
+                        </div>
+                    </div>
+
+                    <small class="text-muted">
+                        @(classItem.Capacity - classItem.Participants)
+                        available spots
+                    </small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <p class="text-muted">Duration</p>
+                    <h3>@Duration minutes</h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <p class="text-muted">Location</p>
+                    <h4>@classItem.Location</h4>
+                    <p>@classItem.Studio</p>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    @if (canViewParticipants)
+    {
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+
+                <h4 class="mb-3">Participant list</h4>
+
+                @if (ActiveParticipants.Count == 0)
+                {
+                    <p>No participants registered.</p>
+                }
+                else
+                {
+                    <table class="table align-middle">
+                        <thead>
+                        <tr>
+                            <th>Name</th>
+
+                            @if (role == "Coach" || role == "Admin")
+                            {
+                                <th>Status</th>
+                            }
+                        </tr>
+                        </thead>
+
+                        <tbody>
+                        @foreach (var participant in ActiveParticipants)
+                        {
+                            <tr>
+                                <td>@participant.Name</td>
+
+                                @if (role == "Coach" || role == "Admin")
+                                {
+                                    <td>
+                                        <span class="badge bg-success">
+                                            @participant.Status
+                                        </span>
+                                    </td>
+                                }
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                }
+
+                @if (role == "Coach" || role == "Admin")
+                {
+                    <hr/>
+
+                    <details>
+                        <summary>
+                            Cancelled participants
+                            (@CancelledParticipants.Count)
+                        </summary>
+
+                        @if (CancelledParticipants.Count == 0)
+                        {
+                            <p class="mt-3">No cancellations.</p>
+                        }
+                        else
+                        {
+                            <table class="table mt-3">
+                                <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Status</th>
+                                </tr>
+                                </thead>
+
+                                <tbody>
+                                @foreach (var participant in CancelledParticipants)
+                                {
+                                    <tr>
+                                        <td>@participant.Name</td>
+                                        <td>
+                                            <span class="badge bg-danger">
+                                                Cancelled
+                                            </span>
+                                        </td>
+                                    </tr>
+                                }
+                                </tbody>
+                            </table>
+                        }
+                    </details>
+                }
+
+            </div>
+        </div>
+    }
+}
+
+@code {
+    [Parameter]
+    public int ClassId { get; set; }
+
+    private ClassModel? classItem;
+    private List<ClassParticipantModel> participants = new();
+
+    private string? token;
+    private string? role;
+    private int userId;
+    private string? errorMessage;
+    private bool canViewParticipants;
+
+    private int Duration =>
+        classItem == null
+            ? 0
+            : (int)(classItem.End - classItem.Start).TotalMinutes;
+
+    private double ParticipantPercentage =>
+        classItem == null || classItem.Capacity <= 0
+            ? 0
+            : Math.Clamp(
+                (double)classItem.Participants /
+                classItem.Capacity * 100, 0, 100);
+
+    private List<ClassParticipantModel> ActiveParticipants =>
+        participants
+            .Where(p => role == "Member" || p.Status == "Booked")
+            .ToList();
+
+    private List<ClassParticipantModel> CancelledParticipants =>
+        participants
+            .Where(p => p.Status == "Cancelled")
+            .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        token = await JS.InvokeAsync<string?>(
+            "localStorage.getItem", "token");
+
+        if (string.IsNullOrEmpty(token))
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        Http.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", token);
+
+        try
+        {
+            ReadToken();
+
+            await LoadClassAsync();
+
+            canViewParticipants =
+                role == "Member" ||
+                role == "Admin" ||
+                (role == "Coach" && classItem?.CoachId == userId);
+
+            if (canViewParticipants)
+            {
+                await LoadParticipantsAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+    }
+
+    private void ReadToken()
+    {
+        var payload = token!.Split('.')[1];
+
+        payload = payload.Replace('-', '+').Replace('_', '/');
+
+        payload = payload.PadRight(
+            (payload.Length + 3) / 4 * 4, '=');
+
+        var bytes = Convert.FromBase64String(payload);
+
+        using var document = JsonDocument.Parse(bytes);
+
+        role = document.RootElement.GetProperty(
+            "http://schemas.microsoft.com/ws/2008/06/identity/claims/role"
+        ).GetString();
+
+        userId = int.Parse(
+            document.RootElement.GetProperty("UserId").GetString()!);
+    }
+
+    private async Task LoadClassAsync()
+    {
+        classItem = await Http.GetFromJsonAsync<ClassModel>(
+            $"/class/api/Class/{ClassId}");
+    }
+
+    private async Task LoadParticipantsAsync()
+    {
+        participants =
+            await Http.GetFromJsonAsync<List<ClassParticipantModel>>(
+                $"/class/api/ClassBooking/class/{ClassId}/participants")
+            ?? new();
+    }
+}
