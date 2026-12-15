@@ -11,8 +11,16 @@
 
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
-        <h2>Classes</h2>
-        <p class="text-muted">Manage your fitness classes</p>
+        <h2>Group Classes</h2>
+
+        @if (role == "Coach")
+        {
+            <p class="text-muted">Manage your group classes.</p>
+        }
+        else
+        {
+            <p class="text-muted">Explore and book group classes.</p>
+        }
     </div>
 
     @if (role == "Coach")
