@@ -64,6 +64,11 @@ else
 
                         <hr/>
 
+                        <a href="@($"/classes/{classItem.Id}")"
+                           class="btn btn-outline-primary">
+                            View Details
+                        </a>
+                        
                         @if (role == "Coach" && classItem.CoachId == userId)
                         {
                             <button class="btn btn-outline-primary"
