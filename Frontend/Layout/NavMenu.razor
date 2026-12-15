@@ -1,10 +1,11 @@
 ﻿@using Microsoft.JSInterop
 @inject IJSRuntime JS
-@inject NavigationManager Navigation
 
 <div class="top-row ps-3 navbar navbar-dark">
     <div class="container-fluid">
-        <a class="navbar-brand" href="">FitLife Digital</a>
+        <a class="navbar-brand" href="">
+            <span style="color: #00C896; font-weight: 700;">Fit</span>Life Digital
+        </a>
         <button title="Navigation menu" class="navbar-toggler" @onclick="ToggleNavMenu">
             <span class="navbar-toggler-icon"></span>
         </button>
@@ -18,31 +19,21 @@
                 <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Home
             </NavLink>
         </div>
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="classes">
-                Classes
-            </NavLink>
-        </div>
-
-        @if (!isLoggedIn)
+        @if (isLoggedIn)
         {
             <div class="nav-item px-3">
-                <NavLink class="nav-link" href="login">
-                    Login
+                <NavLink class="nav-link" href="classes">
+                    <span class="bi bi-group-nav-menu" aria-hidden="true"></span>
+                    Group Classes
                 </NavLink>
             </div>
-        }
-        else
-        {
+
             <div class="nav-item px-3">
                 <NavLink class="nav-link" href="personaltraining">
+                    <span class="bi bi-dumbbell-nav-menu" aria-hidden="true"></span>
                     Personal Training
                 </NavLink>
             </div>
-
-            <button class="logout-button" @onclick="LogoutAsync">
-                Logout
-            </button>
         }
     </nav>
 </div>
@@ -59,15 +50,6 @@
         collapseNavMenu = !collapseNavMenu;
     }
 
-    private async Task LogoutAsync()
-    {
-        await JS.InvokeVoidAsync("localStorage.removeItem", "token");
-
-        isLoggedIn = false;
-
-        Navigation.NavigateTo("/login");
-    }
-
     protected override async Task OnInitializedAsync()
     {
         var token = await JS.InvokeAsync<string?>(
@@ -75,4 +57,5 @@
 
         isLoggedIn = !string.IsNullOrEmpty(token);
     }
+
 }
