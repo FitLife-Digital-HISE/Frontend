@@ -19,7 +19,25 @@
         {
             @if (!IsEditing)
             {
+                @if (currentUser?.Role == User.Roles.Admin)
+                {
+                    <label>Member</label>
+                    <select class="form-select mb-2"
+                            @bind="form.MemberId">
+
+                        <option value="0">Select member</option>
+
+                        @foreach (var member in members)
+                        {
+                            <option value="@member.Id">
+                                @member.Name
+                            </option>
+                        }
+                    </select>
+                }
+
                 <label>Coach</label>
+                
                 <select class="form-select mb-2"
                         @bind="form.CoachId">
 
@@ -114,6 +132,7 @@
     private PersonalTraining form = new();
 
     private List<User> coaches = new();
+    private List<User> members = new();
 
     private User? currentUser;
     private string? errorMessage;
@@ -133,6 +152,10 @@
             coaches = users
                 .Where(u => u.Role == User.Roles.Coach)
                 .ToList();
+            
+            members = users
+                .Where(u => u.Role == User.Roles.Member)
+                .ToList();
 
             var userId = await Api.GetCurrentUserIdAsync();
 
@@ -146,8 +169,9 @@
 
             if (Item != null)
             {
-                if (currentUser.Role != User.Roles.Coach ||
-                    Item.CoachId != currentUser.Id)
+                if (currentUser.Role != User.Roles.Admin &&
+                    (currentUser.Role != User.Roles.Coach ||
+                     Item.CoachId != currentUser.Id))
                 {
                     errorMessage = "You cannot edit this personal training.";
                     return;
@@ -171,7 +195,8 @@
             }
             else
             {
-                if (currentUser.Role != User.Roles.Member)
+                if (currentUser.Role != User.Roles.Member &&
+                    currentUser.Role != User.Roles.Admin)
                 {
                     errorMessage = "Only members can request personal training.";
                     return;
@@ -179,7 +204,9 @@
 
                 form = new PersonalTraining
                 {
-                    MemberId = currentUser.Id,
+                    MemberId = currentUser.Role == User.Roles.Admin
+                        ? 0
+                        : currentUser.Id,
                     Status = PersonalTraining.PtStatus.Pending,
                     DaysPerWeek = 3,
                     Start = DateOnly.FromDateTime(DateTime.Today),

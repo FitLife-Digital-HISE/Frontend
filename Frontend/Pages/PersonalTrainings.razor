@@ -16,7 +16,7 @@
         </p>
     </div>
 
-    @if (IsMember)
+    @if (IsMember || IsAdmin)
     {
         <button class="btn btn-success"
                 @onclick="CreatePersonalTraining">
@@ -38,7 +38,7 @@
                           OnCancel="CloseForms" />
 }
 
-@if (showTrainingSessionForm && IsCoach)
+@if (showTrainingSessionForm && (IsCoach || IsAdmin))
 {
     <TrainingSessionForm @key="formKey"
                          PersonalTrainingId="selectedPersonalTrainingId"
@@ -47,7 +47,7 @@
                          OnCancel="CloseForms" />
 }
 
-@if (showTrainingDataForm && (IsMember || IsCoach))
+@if (showTrainingDataForm && (IsMember || IsCoach || IsAdmin))
 {
     <TrainingDataForm @key="formKey"
                       TrainingSessionId="selectedTrainingSessionId"
@@ -89,7 +89,7 @@ else
                         <p>Start: @pt.Start.ToString("dd/MM/yyyy")</p>
                         <p>End: @pt.End.ToString("dd/MM/yyyy")</p>
 
-                        @if (IsCoach)
+                        @if (IsCoach || IsAdmin)
                         {
                             <button class="btn btn-outline-primary"
                                     @onclick="() => EditPersonalTraining(pt)">
@@ -97,7 +97,7 @@ else
                             </button>
                         }
 
-                        @if (IsMember || IsCoach)
+                        @if (IsMember || IsCoach || IsAdmin)
                         {
                             <button class="btn btn-outline-danger"
                                     @onclick="() => DeletePersonalTrainingAsync(pt.Id)">
@@ -110,7 +110,7 @@ else
                         <div class="d-flex justify-content-between mb-3">
                             <h5>Training Sessions</h5>
 
-                            @if (IsCoach)
+                            @if (IsCoach || IsAdmin)
                             {
                                 <button class="btn btn-success btn-sm"
                                         @onclick="() => CreateTrainingSession(pt.Id)">
@@ -136,7 +136,7 @@ else
                                             <p>Start: @session.Start</p>
                                             <p>End: @session.End</p>
 
-                                            @if (IsCoach)
+                                            @if (IsCoach || IsAdmin)
                                             {
                                                 <button class="btn btn-outline-primary btn-sm"
                                                         @onclick="() => EditTrainingSession(session)">
@@ -154,7 +154,7 @@ else
                                             <div class="d-flex justify-content-between mb-3">
                                                 <h6>Training Data</h6>
 
-                                                @if (IsMember || IsCoach)
+                                                @if (IsMember || IsCoach || IsAdmin)
                                                 {
                                                     <button class="btn btn-success btn-sm"
                                                             @onclick="() => CreateTrainingData(session.Id)">
@@ -175,7 +175,7 @@ else
                                                     <p>Distance: @data.Distance km</p>
                                                     <p>Time: @data.TimeOfDay</p>
 
-                                                    @if (IsMember || IsCoach)
+                                                    @if (IsMember || IsCoach || IsAdmin)
                                                     {
                                                         <button class="btn btn-outline-primary btn-sm"
                                                                 @onclick="() => EditTrainingData(data)">
@@ -219,6 +219,9 @@ else
 
     private bool IsCoach =>
         currentUser?.Role == User.Roles.Coach;
+    
+    private bool IsAdmin =>
+        currentUser?.Role == User.Roles.Admin;
 
     private PersonalTraining? selectedPersonalTraining;
     private TrainingSession? selectedTrainingSession;
@@ -258,7 +261,7 @@ else
                 return;
             }
 
-            if (!IsMember && !IsCoach)
+            if (!IsMember && !IsCoach && !IsAdmin)
             {
                 errorMessage = "You do not have access to personal training.";
                 return;
