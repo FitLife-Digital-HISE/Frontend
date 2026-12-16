@@ -13,7 +13,7 @@
     <div>
         <h2>Group Classes</h2>
 
-        @if (role == "Coach")
+        @if (role == "Coach" || role == "Admin")
         {
             <p class="text-muted">Manage your group classes.</p>
         }
@@ -23,7 +23,7 @@
         }
     </div>
 
-    @if (role == "Coach")
+    @if (role == "Coach" || role == "Admin")
     {
         <button class="btn btn-success" @onclick="ToggleCreateForm">
             + Create Class
@@ -41,7 +41,8 @@
 
 @if (showCreateForm)
 {
-    <CreateClass OnClassCreated="HandleClassCreatedAsync"/>
+    <CreateClass Role="@role"
+                 OnClassCreated="HandleClassCreatedAsync"/>
 }
 
 @if (classes == null)
@@ -77,7 +78,7 @@ else
                             View Details
                         </a>
                         
-                        @if (role == "Coach" && classItem.CoachId == userId)
+                        @if (role == "Admin" || (role == "Coach" && classItem.CoachId == userId))
                         {
                             <button class="btn btn-outline-primary"
                                     @onclick="() => SelectClass(classItem)">

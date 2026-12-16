@@ -4,6 +4,21 @@
 
 <div class="card shadow-sm p-4 mb-4">
     <h4 class="mb-3">Create Class</h4>
+    
+    @if (Role == "Admin")
+    {
+        <div class="mb-3">
+            <label class="form-label">Coach</label>
+            <select class="form-select" @bind="newClass.CoachId">
+                <option value="0">Select coach</option>
+
+                @foreach (var coach in coaches)
+                {
+                    <option value="@coach.Id">@coach.Name</option>
+                }
+            </select>
+        </div>
+    }
 
     <div class="mb-3">
         <label class="form-label">Title</label>
@@ -62,12 +77,34 @@
 @code {
     private ClassModel newClass = new();
     
+    [Parameter]
+    public string? Role { get; set; }
+    private List<User> coaches = new();
+    
     private string message = "";
+    
+    protected override async Task OnInitializedAsync()
+    {
+        if (Role == "Admin")
+        {
+            var users = await Http.GetFromJsonAsync<List<User>>(
+                "/user/api/User");
+
+            coaches = users?
+                .Where(u => u.Role == User.Roles.Coach)
+                .ToList() ?? new();
+        }
+    }
 
     private async Task CreateClassAsync()
     {
-        newClass.Participants = 0;
+        if (Role == "Admin" && newClass.CoachId == 0)
+        {
+            message = "Please select a coach.";
+            return;
+        }
 
+        newClass.Participants = 0;
         var response = await Http.PostAsJsonAsync(
             "/class/api/Class", newClass);
 

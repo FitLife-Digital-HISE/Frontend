@@ -38,7 +38,7 @@
                           OnCancel="CloseForms" />
 }
 
-@if (showTrainingSessionForm && (IsCoach || IsAdmin))
+@if (showTrainingSessionForm && (IsMember || IsCoach || IsAdmin))
 {
     <TrainingSessionForm @key="formKey"
                          PersonalTrainingId="selectedPersonalTrainingId"
@@ -110,7 +110,7 @@ else
                         <div class="d-flex justify-content-between mb-3">
                             <h5>Training Sessions</h5>
 
-                            @if (IsCoach || IsAdmin)
+                            @if (IsMember || IsCoach || IsAdmin)
                             {
                                 <button class="btn btn-success btn-sm"
                                         @onclick="() => CreateTrainingSession(pt.Id)">
